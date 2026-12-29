@@ -108,8 +108,9 @@ impl<'de> Visitor<'de> for ValueReader<'_> {
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
         let mut object = Map::new();
         let mut next = map.next_key::<String>()?;
+        let may_be_number = next.as_deref() == Some(NUMBER_KEY) && numbers_come_as_maps();
 
-        if next.as_deref() == Some(NUMBER_KEY) && numbers_come_as_maps() {
+        if may_be_number {
             // A number is no level of its own, so it is fine even where an
             // object is not. There, everything but text is too deep.
             let digits = match self.inside() {
@@ -133,6 +134,13 @@ impl<'de> Visitor<'de> for ValueReader<'_> {
         while let Some(name) = next {
             object.insert(name, map.next_value_seed(inside)?);
             next = map.next_key()?;
+        }
+        // The sender may repeat that name. The last one counts, as everywhere,
+        // and what is left then is written as a number and read as one again.
+        if may_be_number && object.len() == 1 {
+            if let Some(number) = object.get(NUMBER_KEY).and_then(number_from) {
+                return Ok(Value::Number(number));
+            }
         }
         Ok(Value::Object(object))
     }
