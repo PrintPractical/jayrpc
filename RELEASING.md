@@ -11,12 +11,12 @@ itself, which only works for a crate that already exists.
 Once, by hand:
 
 1. Be on the newest `main`, with CI green. `git status` must show no changes,
-   and the last line must end in the version to publish, `jayrpc@0.1.0`:
+   and the last line must be `version = "0.1.0"`, the version to publish:
 
    ```sh
    git switch main && git pull
    git status --short
-   cargo pkgid
+   grep '^version' Cargo.toml
    ```
 
 2. On crates.io, under Account Settings, API Tokens, make a token that may only
