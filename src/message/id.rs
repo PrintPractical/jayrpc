@@ -1,6 +1,6 @@
 use std::fmt;
 
-use serde::de::value::MapAccessDeserializer;
+use serde::de::value::{I128Deserializer, MapAccessDeserializer, U128Deserializer};
 use serde::de::{self, Deserialize, Deserializer, MapAccess, Visitor};
 use serde::ser::{Serialize, Serializer};
 use serde_json::Number;
@@ -131,6 +131,15 @@ impl<'de> Visitor<'de> for IdVisitor {
 
     fn visit_u64<E: de::Error>(self, number: u64) -> Result<Id, E> {
         Ok(number.into())
+    }
+
+    // These two come from a serde_json::Value with arbitrary_precision.
+    fn visit_i128<E: de::Error>(self, number: i128) -> Result<Id, E> {
+        Number::deserialize(I128Deserializer::new(number)).map(Id::Number)
+    }
+
+    fn visit_u128<E: de::Error>(self, number: u128) -> Result<Id, E> {
+        Number::deserialize(U128Deserializer::new(number)).map(Id::Number)
     }
 
     fn visit_f64<E: de::Error>(self, number: f64) -> Result<Id, E> {
