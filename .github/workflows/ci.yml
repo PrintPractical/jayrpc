@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # The release workflow runs the same checks.
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Test (Rust ${{ matrix.rust }}, ${{ matrix.features || 'no features' }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.85", stable]
+        features:
+          - ""
+          - arbitrary_precision
+          - preserve_order
+          - raw_value
+          - arbitrary_precision,preserve_order,raw_value
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: cargo test --locked --features "${{ matrix.features }}"
+
+  lint:
+    name: Clippy, docs and package
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - name: Clippy
+        run: |
+          for features in "" arbitrary_precision preserve_order raw_value arbitrary_precision,preserve_order,raw_value; do
+            cargo clippy --locked --all-targets --features "$features" -- -D warnings
+          done
+      - name: Docs
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          for features in "" arbitrary_precision preserve_order raw_value arbitrary_precision,preserve_order,raw_value; do
+            cargo doc --locked --no-deps --features "$features"
+          done
+      - name: Trial of publishing
+        run: cargo publish --dry-run --locked
+
+  repository:
+    name: Address of the repository
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Compare the address in Cargo.toml with this repository
+        run: |
+          expected="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          actual=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].repository // ""')
+          if [ "$actual" != "$expected" ]; then
+            echo "::error file=Cargo.toml::repository is \"$actual\", but has to be: repository = \"$expected\""
+            exit 1
+          fi
