@@ -2,9 +2,9 @@ use serde::de::Deserialize;
 use serde::ser::{Serialize, SerializeMap};
 use serde_json::Value;
 
-use super::fields::{self, ERROR, Fields, ID, METHOD, NOT_NULL, PARAMS, RESULT};
+use super::fields::{self, ERROR, ID, METHOD, NOT_NULL, PARAMS, RESULT};
 use super::impl_message;
-use crate::envelope::{RootMessage, WriteMessage};
+use crate::envelope::{Envelope, RootMessage, WriteMessage};
 use crate::error::Error;
 use crate::extension::Extra;
 
@@ -67,19 +67,18 @@ impl Request {
         fields::params_as(&self.params)
     }
 
-    pub(super) fn from_fields(fields: Fields) -> Result<Self, Error> {
-        fields::refuse(RESULT, &fields.result, "request")?;
-        fields::refuse(ERROR, &fields.error, "request")?;
-        let method = fields::read_method(fields.method)?;
-        let id = fields::require(ID, fields.id)?;
+    pub(super) fn from_envelope(mut envelope: Envelope) -> Result<Self, Error> {
+        envelope.refuse(&[RESULT, ERROR], "request")?;
+        let method = envelope.require_string(METHOD)?;
+        let id = envelope.require(ID)?;
         if id.is_null() {
             return Err(Error::wrong_type(ID, NOT_NULL, &id));
         }
         Ok(Request {
             id,
             method,
-            params: Ok(fields::read_params(fields.params)?),
-            extra: fields.extra,
+            params: Ok(fields::take_params(&mut envelope)?),
+            extra: envelope.into_extra(),
         })
     }
 }

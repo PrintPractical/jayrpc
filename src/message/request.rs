@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::fields::{self, ERROR, ID, METHOD, PARAMS, RESULT};
 use super::{Id, impl_message};
 use crate::envelope::{Envelope, RootMessage, WriteMessage};
-use crate::error::{Error, from_value};
+use crate::error::Error;
 use crate::extension::Extra;
 
 /// A call of a method that wants an answer.
@@ -61,14 +61,13 @@ impl Request {
     /// The params, read as a type of your own. Missing params are read like
     /// null, so `()` and `Option` accept them.
     pub fn params<'a, T: Deserialize<'a>>(&'a self) -> Result<T, Error> {
-        let params = self.params.as_ref().map_err(Clone::clone)?;
-        from_value(PARAMS, params.as_ref().unwrap_or(&Value::Null))
+        fields::params_as(&self.params)
     }
 
     pub(super) fn from_envelope(mut envelope: Envelope) -> Result<Self, Error> {
-        fields::refuse(&envelope, &[RESULT, ERROR], "request")?;
+        envelope.refuse(&[RESULT, ERROR], "request")?;
         Ok(Request {
-            method: fields::take_method(&mut envelope)?,
+            method: envelope.require_string(METHOD)?,
             id: fields::take_id(&mut envelope)?,
             params: Ok(fields::take_params(&mut envelope)?),
             extra: envelope.into_extra(),

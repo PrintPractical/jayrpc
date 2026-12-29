@@ -108,7 +108,7 @@ impl Response {
     }
 
     pub(super) fn from_envelope(mut envelope: Envelope) -> Result<Self, Error> {
-        fields::refuse(&envelope, &[METHOD, PARAMS], "response")?;
+        envelope.refuse(&[METHOD, PARAMS], "response")?;
         let outcome = match (envelope.take(RESULT), envelope.take(ERROR)) {
             (Some(result), None) => Outcome::Success(Ok(result)),
             (None, Some(error)) => Outcome::Failure(ErrorObject::from_field(error)?),

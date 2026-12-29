@@ -41,19 +41,22 @@ pub use notification::Notification;
 pub use request::Request;
 pub use response::Response;
 
+/// Marks what is read as one message of 1.0.
+pub struct V1;
+
 /// Gives a type its public methods for reading, writing and extensions. It
-/// needs `WriteMessage` and a function `from_fields`.
+/// needs `WriteMessage` and a function `from_envelope`.
 macro_rules! impl_message {
     ($type:ty) => {
         impl $crate::limits::ReadMessage for $type {
-            type Version = $crate::v1::fields::V1;
+            type Version = $crate::v1::V1;
 
             fn read<'de, D: serde::Deserializer<'de>>(
                 deserializer: D,
                 reading: &$crate::limits::Reading<'_>,
             ) -> Result<Result<Self, $crate::Error>, D::Error> {
-                let fields = $crate::v1::fields::Fields::read(deserializer, reading)?;
-                Ok(fields.and_then(Self::from_fields))
+                let envelope = $crate::v1::fields::read(deserializer, reading)?;
+                Ok(envelope.and_then(Self::from_envelope))
             }
         }
 

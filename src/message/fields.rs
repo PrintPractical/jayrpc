@@ -1,12 +1,12 @@
 //! The rules for the single fields, which the kinds of messages share.
 
-use serde::de::Deserializer;
+use serde::de::{Deserialize, Deserializer};
 use serde::ser::{Serialize, SerializeMap};
 use serde_json::Value;
 
 use super::Id;
 use crate::envelope::Envelope;
-use crate::error::{Error, to_value};
+use crate::error::{Error, from_value, to_value};
 use crate::limits::Reading;
 
 pub(super) const JSONRPC: &str = "jsonrpc";
@@ -36,32 +36,12 @@ pub(super) fn write_version<M: SerializeMap>(map: &mut M) -> Result<(), M::Error
     map.serialize_entry(JSONRPC, VERSION)
 }
 
-/// Refuses the fields of other kinds of messages.
-pub(super) fn refuse(envelope: &Envelope, names: &[&str], kind: &str) -> Result<(), Error> {
-    match names.iter().find(|name| envelope.contains(name)) {
-        Some(name) => Err(Error::invalid_field(
-            name,
-            format!("does not belong in a {kind}"),
-        )),
-        None => Ok(()),
-    }
-}
-
 pub(super) fn take_id(envelope: &mut Envelope) -> Result<Id, Error> {
-    match envelope.take(ID) {
-        Some(Value::Null) => Ok(Id::Null),
-        Some(Value::Number(number)) => Ok(Id::Number(number)),
-        Some(Value::String(text)) => Ok(Id::String(text)),
-        Some(other) => Err(Error::wrong_type(ID, "a string, a number or null", &other)),
-        None => Err(Error::missing(ID)),
-    }
-}
-
-pub(super) fn take_method(envelope: &mut Envelope) -> Result<String, Error> {
-    match envelope.take(METHOD) {
-        Some(Value::String(method)) => Ok(method),
-        Some(other) => Err(Error::wrong_type(METHOD, "a string", &other)),
-        None => Err(Error::missing(METHOD)),
+    match envelope.require(ID)? {
+        Value::Null => Ok(Id::Null),
+        Value::Number(number) => Ok(Id::Number(number)),
+        Value::String(text) => Ok(Id::String(text)),
+        other => Err(Error::wrong_type(ID, "a string, a number or null", &other)),
     }
 }
 
@@ -83,4 +63,12 @@ pub(super) fn new_params(params: impl Serialize) -> Result<Option<Value>, Error>
         Value::Null => Ok(None),
         other => Err(Error::wrong_value(PARAMS, PARAMS_TYPES, &other)),
     }
+}
+
+/// Reads params as a type of the developer. Missing ones are read like null.
+pub(super) fn params_as<'a, T: Deserialize<'a>>(
+    params: &'a Result<Option<Value>, Error>,
+) -> Result<T, Error> {
+    let params = params.as_ref().map_err(Clone::clone)?;
+    from_value(PARAMS, params.as_ref().unwrap_or(&Value::Null))
 }

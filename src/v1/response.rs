@@ -2,9 +2,9 @@ use serde::de::Deserialize;
 use serde::ser::{Serialize, SerializeMap};
 use serde_json::Value;
 
-use super::fields::{self, ERROR, Fields, ID, METHOD, NOT_NULL, PARAMS, RESULT};
+use super::fields::{ERROR, ID, METHOD, NOT_NULL, PARAMS, RESULT};
 use super::impl_message;
-use crate::envelope::{RootMessage, WriteMessage};
+use crate::envelope::{Envelope, RootMessage, WriteMessage};
 use crate::error::{Error, ErrorObject, from_value, to_value};
 use crate::extension::Extra;
 
@@ -114,11 +114,10 @@ impl Response {
         }
     }
 
-    pub(super) fn from_fields(fields: Fields) -> Result<Self, Error> {
-        fields::refuse(METHOD, &fields.method, "response")?;
-        fields::refuse(PARAMS, &fields.params, "response")?;
-        let result = fields::require(RESULT, fields.result)?;
-        let error = fields::require(ERROR, fields.error)?;
+    pub(super) fn from_envelope(mut envelope: Envelope) -> Result<Self, Error> {
+        envelope.refuse(&[METHOD, PARAMS], "response")?;
+        let result = envelope.require(RESULT)?;
+        let error = envelope.require(ERROR)?;
         let outcome = match (result, error) {
             (result, Value::Null) => Outcome::Success(Ok(result)),
             (Value::Null, error) => Outcome::Failure(Ok(error)),
@@ -128,9 +127,9 @@ impl Response {
             }
         };
         Ok(Response {
-            id: fields::require(ID, fields.id)?,
+            id: envelope.require(ID)?,
             outcome,
-            extra: fields.extra,
+            extra: envelope.into_extra(),
         })
     }
 }

@@ -32,14 +32,48 @@ impl Envelope {
         deserializer.deserialize_any(RootVisitor { names, values })
     }
 
+    /// Gives a field of the specification.
+    pub(crate) fn get(&self, name: &str) -> Option<&Value> {
+        let (_, value) = self.fields.iter().find(|(field, _)| *field == name)?;
+        Some(value)
+    }
+
     pub(crate) fn contains(&self, name: &str) -> bool {
-        self.fields.iter().any(|(field, _)| *field == name)
+        self.get(name).is_some()
+    }
+
+    /// Refuses the fields of other kinds of messages.
+    pub(crate) fn refuse(&self, names: &[&str], kind: &str) -> Result<(), Error> {
+        match names.iter().find(|name| self.contains(name)) {
+            Some(name) => Err(Error::invalid_field(
+                name,
+                format!("does not belong in a {kind}"),
+            )),
+            None => Ok(()),
+        }
     }
 
     /// Takes out a field of the specification.
     pub(crate) fn take(&mut self, name: &str) -> Option<Value> {
         let index = self.fields.iter().position(|(field, _)| *field == name)?;
         Some(self.fields.swap_remove(index).1)
+    }
+
+    /// Takes out a field that has to be there.
+    pub(crate) fn require(&mut self, name: &str) -> Result<Value, Error> {
+        self.take(name).ok_or_else(|| Error::missing(name))
+    }
+
+    /// Takes out a field that has to be there and to be a string.
+    pub(crate) fn require_string(&mut self, name: &str) -> Result<String, Error> {
+        match self.require(name)? {
+            Value::String(text) => Ok(text),
+            other => Err(Error::wrong_type(name, "a string", &other)),
+        }
+    }
+
+    pub(crate) fn extra(&self) -> &Extra {
+        &self.extra
     }
 
     pub(crate) fn into_extra(self) -> Extra {
