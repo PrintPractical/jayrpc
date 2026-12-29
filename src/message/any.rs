@@ -2,7 +2,7 @@ use serde::ser::SerializeMap;
 
 use super::fields::{ERROR, ID, METHOD, RESULT};
 use super::{Notification, Request, Response, impl_message};
-use crate::envelope::{Envelope, WriteMessage};
+use crate::envelope::{Envelope, RootMessage, WriteMessage};
 use crate::error::Error;
 use crate::extension::Extra;
 
@@ -44,6 +44,24 @@ impl Message {
     }
 }
 
+impl RootMessage for Message {
+    fn extra(&self) -> &Extra {
+        match self {
+            Message::Request(request) => request.extra(),
+            Message::Notification(notification) => notification.extra(),
+            Message::Response(response) => response.extra(),
+        }
+    }
+
+    fn extra_mut(&mut self) -> &mut Extra {
+        match self {
+            Message::Request(request) => request.extra_mut(),
+            Message::Notification(notification) => notification.extra_mut(),
+            Message::Response(response) => response.extra_mut(),
+        }
+    }
+}
+
 impl WriteMessage for Message {
     fn check(&self) -> Result<(), Error> {
         match self {
@@ -58,14 +76,6 @@ impl WriteMessage for Message {
             Message::Request(request) => request.write_fields(map),
             Message::Notification(notification) => notification.write_fields(map),
             Message::Response(response) => response.write_fields(map),
-        }
-    }
-
-    fn extra(&self) -> &Extra {
-        match self {
-            Message::Request(request) => request.extra(),
-            Message::Notification(notification) => notification.extra(),
-            Message::Response(response) => response.extra(),
         }
     }
 }

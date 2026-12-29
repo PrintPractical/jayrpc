@@ -13,8 +13,8 @@ pub use notification::Notification;
 pub use request::Request;
 pub use response::Response;
 
-/// Gives a type its public methods for reading and writing. It needs
-/// `WriteMessage` and a function `from_envelope`.
+/// Gives a type its public methods for reading, writing and extensions. It
+/// needs `WriteMessage` and a function `from_envelope`.
 macro_rules! impl_message {
     ($type:ty) => {
         impl $crate::limits::ReadMessage for $type {
@@ -29,6 +29,7 @@ macro_rules! impl_message {
 
         $crate::limits::impl_reading!($type);
         $crate::envelope::impl_writing!($type);
+        $crate::envelope::impl_extensions!($type);
     };
 }
 

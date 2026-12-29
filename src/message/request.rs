@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::fields::{self, ERROR, ID, METHOD, PARAMS, RESULT};
 use super::{Id, impl_message};
-use crate::envelope::{Envelope, WriteMessage};
+use crate::envelope::{Envelope, RootMessage, WriteMessage};
 use crate::error::{Error, from_value};
 use crate::extension::Extra;
 
@@ -76,6 +76,16 @@ impl Request {
     }
 }
 
+impl RootMessage for Request {
+    fn extra(&self) -> &Extra {
+        &self.extra
+    }
+
+    fn extra_mut(&mut self) -> &mut Extra {
+        &mut self.extra
+    }
+}
+
 impl WriteMessage for Request {
     fn check(&self) -> Result<(), Error> {
         self.params.as_ref().map(drop).map_err(Clone::clone)
@@ -89,10 +99,6 @@ impl WriteMessage for Request {
             map.serialize_entry(PARAMS, params)?;
         }
         Ok(())
-    }
-
-    fn extra(&self) -> &Extra {
-        &self.extra
     }
 }
 

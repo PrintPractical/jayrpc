@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::fields::{self, ERROR, ID, METHOD, PARAMS, RESULT};
 use super::{Id, impl_message};
-use crate::envelope::{Envelope, WriteMessage};
+use crate::envelope::{Envelope, RootMessage, WriteMessage};
 use crate::error::{Error, ErrorObject, from_value, to_value};
 use crate::extension::Extra;
 
@@ -129,6 +129,16 @@ impl Response {
     }
 }
 
+impl RootMessage for Response {
+    fn extra(&self) -> &Extra {
+        &self.extra
+    }
+
+    fn extra_mut(&mut self) -> &mut Extra {
+        &mut self.extra
+    }
+}
+
 impl WriteMessage for Response {
     fn check(&self) -> Result<(), Error> {
         match &self.outcome {
@@ -145,10 +155,6 @@ impl WriteMessage for Response {
             Outcome::Success(Err(_)) => Ok(()),
             Outcome::Failure(error) => map.serialize_entry(ERROR, error),
         }
-    }
-
-    fn extra(&self) -> &Extra {
-        &self.extra
     }
 }
 

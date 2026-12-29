@@ -76,10 +76,10 @@ pub(crate) fn deserialize<'de, T: ReadMessage, D: Deserializer<'de>>(
 }
 
 /// Gives a type that is `ReadMessage` its `from_str`, `FromStr` and
-/// `Deserialize`.
+/// `Deserialize`. Type parameters stand before it in brackets.
 macro_rules! impl_reading {
-    ($type:ty) => {
-        impl $type {
+    ([$($parameters:tt)*] $type:ty) => {
+        impl<$($parameters)*> $type {
             /// Reads the message from JSON text, with the default
             /// [`Limits`](crate::Limits).
             #[allow(
@@ -91,7 +91,7 @@ macro_rules! impl_reading {
             }
         }
 
-        impl std::str::FromStr for $type {
+        impl<$($parameters)*> std::str::FromStr for $type {
             type Err = $crate::Error;
 
             fn from_str(text: &str) -> Result<Self, $crate::Error> {
@@ -99,11 +99,14 @@ macro_rules! impl_reading {
             }
         }
 
-        impl<'de> serde::Deserialize<'de> for $type {
+        impl<'de, $($parameters)*> serde::Deserialize<'de> for $type {
             fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 $crate::limits::deserialize(deserializer)
             }
         }
+    };
+    ($type:ty) => {
+        $crate::limits::impl_reading!([] $type);
     };
 }
 

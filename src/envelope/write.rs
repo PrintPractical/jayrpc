@@ -1,19 +1,17 @@
 use serde::ser::{Error as _, Serialize, SerializeMap, Serializer};
 
+use super::RootMessage;
 use crate::error::Error;
-use crate::extension::Extra;
 
 /// A message that can be written as a root object. `impl_writing` makes the
 /// public methods out of it.
-pub(crate) trait WriteMessage: Serialize {
+pub(crate) trait WriteMessage: RootMessage + Serialize {
     /// Gives the error that a constructor remembered, if there is one.
     fn check(&self) -> Result<(), Error>;
 
     /// Writes the fields of the specification, in the order that they have
     /// there. It is only called after `check` found nothing.
     fn write_fields<M: SerializeMap>(&self, map: &mut M) -> Result<(), M::Error>;
-
-    fn extra(&self) -> &Extra;
 }
 
 pub(crate) fn to_json<T: WriteMessage>(message: &T) -> Result<String, Error> {

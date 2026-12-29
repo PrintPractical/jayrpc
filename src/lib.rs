@@ -3,7 +3,9 @@
 //!
 //! It is at its beginning. So far there are the single messages of 2.0:
 //! [`Request`], [`Notification`] and [`Response`], and [`Message`] for any of
-//! them.
+//! them. An [`Extension`] adds a field of your own to the root message, and
+//! [`Strict`] reads a message only if it has no other extra fields than the
+//! ones you name.
 //!
 //! ```
 //! use jayrpc::{Request, Response};
@@ -30,7 +32,10 @@ mod error;
 mod extension;
 mod limits;
 mod message;
+mod strict;
 
 pub use error::{Error, ErrorCode, ErrorKind, ErrorObject};
+pub use extension::Extension;
 pub use limits::Limits;
 pub use message::{Id, Message, Notification, Request, Response};
+pub use strict::Strict;
