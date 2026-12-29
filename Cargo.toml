@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.85"
 description = "A complete JSON-RPC (jsonrpc) message library for 2.0 and 1.0, with typed extensions, batches and strict reading"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/PrintPractical/jayrpc"
 readme = "README.md"
 keywords = ["jsonrpc", "json-rpc", "json", "rpc", "serde"]
 categories = ["encoding", "network-programming"]
