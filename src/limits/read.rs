@@ -9,6 +9,10 @@ use crate::error::Error;
 /// A type that [`Limits::from_str`] can read. Only this library has such types,
 /// and `impl_reading` makes their public methods out of it.
 pub trait ReadMessage: Sized {
+    /// A type that stands for the version of JSON-RPC that a single message
+    /// belongs to, for code that accepts only one of them.
+    type Version;
+
     /// Reads a message from any source.
     ///
     /// The outer error means that the JSON itself failed or a limit was
@@ -20,33 +24,59 @@ pub trait ReadMessage: Sized {
     ) -> Result<Result<Self, Error>, D::Error>;
 }
 
-/// What belongs to the reading of one text.
+/// What belongs to the reading of one text, at the place of one message.
 pub struct Reading<'a> {
     limits: &'a Limits,
+    // The level of the message: 1, or 2 for an entry of a batch.
+    depth: usize,
     // An error of ours that has to stop the reading at once can only pass
     // through a Deserializer as one of its own errors, so the real one is here.
-    stopped: RefCell<Option<Error>>,
+    stopped: &'a RefCell<Option<Error>>,
 }
 
 impl<'a> Reading<'a> {
-    fn new(limits: &'a Limits) -> Self {
+    fn new(limits: &'a Limits, stopped: &'a RefCell<Option<Error>>) -> Self {
         Reading {
             limits,
-            stopped: RefCell::new(None),
+            depth: 1,
+            stopped,
         }
+    }
+
+    /// The same reading for one entry of a batch, one level deeper. It stops if
+    /// a batch may not have an entry at this index, which counts from 0.
+    pub(crate) fn entry<E: serde::de::Error>(&self, index: usize) -> Result<Self, E> {
+        let entries = self.limits.max_batch_entries;
+        if index >= entries {
+            return Err(self.stop(Error::limit(format!(
+                "the batch has more than {entries} entries"
+            ))));
+        }
+        let depth = self.depth + 1;
+        if depth > self.max_depth() {
+            return Err(self.too_deep());
+        }
+        Ok(Reading { depth, ..*self })
     }
 
     /// Reads the value of a root field.
     pub(crate) fn field_values(&self) -> ValueReader<'_> {
-        ValueReader::new(self, 1)
+        ValueReader::new(self, self.depth)
     }
 
     pub(super) fn max_depth(&self) -> usize {
         self.limits.max_depth
     }
 
+    pub(super) fn too_deep<E: serde::de::Error>(&self) -> E {
+        let levels = self.max_depth();
+        self.stop(Error::limit(format!(
+            "the text is nested deeper than {levels} levels"
+        )))
+    }
+
     /// Keeps the error, and gives back the one that stops the reading.
-    pub(super) fn stop<E: serde::de::Error>(&self, error: Error) -> E {
+    fn stop<E: serde::de::Error>(&self, error: Error) -> E {
         let stop = E::custom(&error);
         self.stopped.replace(Some(error));
         stop
@@ -54,17 +84,15 @@ impl<'a> Reading<'a> {
 }
 
 pub(super) fn from_str<T: ReadMessage>(limits: &Limits, text: &str) -> Result<T, Error> {
-    let reading = Reading::new(limits);
+    let stopped = RefCell::new(None);
+    let reading = Reading::new(limits, &stopped);
     let mut deserializer = serde_json::Deserializer::from_str(text);
     match T::read(&mut deserializer, &reading) {
         Ok(message) => {
             deserializer.end().map_err(|error| Error::parse(&error))?;
             message
         }
-        Err(error) => Err(reading
-            .stopped
-            .take()
-            .unwrap_or_else(|| Error::parse(&error))),
+        Err(error) => Err(stopped.take().unwrap_or_else(|| Error::parse(&error))),
     }
 }
 
@@ -72,7 +100,8 @@ pub(super) fn from_str<T: ReadMessage>(limits: &Limits, text: &str) -> Result<T,
 pub(crate) fn deserialize<'de, T: ReadMessage, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<T, D::Error> {
-    T::read(deserializer, &Reading::new(&Limits::default()))?.map_err(D::Error::custom)
+    let (limits, stopped) = (Limits::default(), RefCell::new(None));
+    T::read(deserializer, &Reading::new(&limits, &stopped))?.map_err(D::Error::custom)
 }
 
 /// Gives a type that is `ReadMessage` its `from_str`, `FromStr` and

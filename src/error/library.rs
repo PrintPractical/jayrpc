@@ -88,6 +88,10 @@ impl Error {
         Error::new(ErrorKind::Value, None, detail)
     }
 
+    pub(crate) fn unwritable_batch(detail: impl Into<Cow<'static, str>>) -> Self {
+        Error::new(ErrorKind::Value, None, detail)
+    }
+
     /// Like `wrong_type`, for a value that comes from the program itself.
     pub(crate) fn wrong_value(field: &str, expected: &str, found: &Value) -> Self {
         Error::value(field, must_be(expected, found))

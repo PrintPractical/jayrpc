@@ -28,6 +28,7 @@ use crate::error::Error;
 #[derive(Clone, Debug)]
 pub struct Limits {
     max_depth: usize,
+    max_batch_entries: usize,
 }
 
 /// serde_json gives up at the 128th level. The first level that is too deep has
@@ -38,19 +39,31 @@ impl Default for Limits {
     fn default() -> Self {
         Limits {
             max_depth: HIGHEST_DEPTH,
+            max_batch_entries: 1000,
         }
     }
 }
 
 impl Limits {
     /// Sets how many arrays and objects may stand inside of each other. The
-    /// message itself is the first of them, and its params are the second.
+    /// message itself is the first of them, and its params are the second. In a
+    /// batch, the batch is the first and each entry the second.
     ///
     /// The default of 126 is also the highest: a higher number means 126. The
-    /// lowest is 1, which leaves room for the message alone.
+    /// lowest is 1, which leaves room for a single message alone, and for no
+    /// entry of a batch.
     #[must_use]
     pub fn max_depth(mut self, levels: usize) -> Self {
         self.max_depth = levels.clamp(1, HIGHEST_DEPTH);
+        self
+    }
+
+    /// Sets how many entries a batch may have, whether they are valid or not.
+    ///
+    /// The default is 1000. With 0, only single messages are read.
+    #[must_use]
+    pub fn max_batch_entries(mut self, entries: usize) -> Self {
+        self.max_batch_entries = entries;
         self
     }
 

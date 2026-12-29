@@ -6,7 +6,6 @@ use serde::de::{self, Deserialize, DeserializeSeed, Deserializer, MapAccess, Seq
 use serde_json::{Map, Number, Value};
 
 use super::Reading;
-use crate::error::Error;
 
 /// Reads any JSON value, and stops where it goes deeper than allowed.
 #[derive(Clone, Copy)]
@@ -40,13 +39,6 @@ impl<'a> ValueReader<'a> {
     fn inside(self) -> Option<Self> {
         let depth = self.depth + 1;
         (depth <= self.reading.max_depth()).then_some(ValueReader { depth, ..self })
-    }
-
-    fn too_deep<E: de::Error>(self) -> E {
-        let levels = self.reading.max_depth();
-        self.reading.stop(Error::limit(format!(
-            "the text is nested deeper than {levels} levels"
-        )))
     }
 }
 
@@ -105,7 +97,7 @@ impl<'de> Visitor<'de> for ValueReader<'_> {
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
-        let inside = self.inside().ok_or_else(|| self.too_deep())?;
+        let inside = self.inside().ok_or_else(|| self.reading.too_deep())?;
         let mut array = Vec::new();
         while let Some(value) = seq.next_element_seed(inside)? {
             array.push(value);
@@ -125,7 +117,7 @@ impl<'de> Visitor<'de> for ValueReader<'_> {
                 None => map
                     .next_value::<String>()
                     .map(Value::String)
-                    .map_err(|_| self.too_deep())?,
+                    .map_err(|_| self.reading.too_deep())?,
             };
             next = map.next_key()?;
             if next.is_none() {
@@ -137,7 +129,7 @@ impl<'de> Visitor<'de> for ValueReader<'_> {
             object.insert(NUMBER_KEY.to_owned(), digits);
         }
 
-        let inside = self.inside().ok_or_else(|| self.too_deep())?;
+        let inside = self.inside().ok_or_else(|| self.reading.too_deep())?;
         while let Some(name) = next {
             object.insert(name, map.next_value_seed(inside)?);
             next = map.next_key()?;

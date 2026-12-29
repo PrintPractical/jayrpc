@@ -114,6 +114,15 @@ where
         not_an_object("a number")
     }
 
+    // These two come from a serde_json::Value with arbitrary_precision.
+    fn visit_i128<E: de::Error>(self, _: i128) -> Result<Self::Value, E> {
+        not_an_object("a number")
+    }
+
+    fn visit_u128<E: de::Error>(self, _: u128) -> Result<Self::Value, E> {
+        not_an_object("a number")
+    }
+
     fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
         not_an_object("a number")
     }

@@ -62,6 +62,8 @@ impl<M, A> Deref for Strict<M, A> {
 }
 
 impl<M: ReadMessage + RootMessage, A: AllowedExtensions> ReadMessage for Strict<M, A> {
+    type Version = M::Version;
+
     fn read<'de, D: Deserializer<'de>>(
         deserializer: D,
         reading: &Reading<'_>,
