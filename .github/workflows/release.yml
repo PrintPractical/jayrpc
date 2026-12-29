@@ -1,0 +1,100 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: Compare the tag with the package version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    outputs:
+      version: ${{ steps.compare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - id: compare
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 | python3 .github/scripts/check_tag.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Checks
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish to crates.io
+    needs: [version, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - name: Ask the crates.io index for this version
+        id: index
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          answer="$RUNNER_TEMP/index-answer"
+          status=$(curl --silent --show-error --retry 3 --max-time 60 --output "$answer" --write-out '%{http_code}' https://index.crates.io/ja/yr/jayrpc)
+          decision=$(python3 .github/scripts/read_index.py jayrpc "$VERSION" "$status" "$answer")
+          echo "Decision for $VERSION: $decision"
+          echo "decision=$decision" >> "$GITHUB_OUTPUT"
+      - name: Get a right to publish that lasts a short time
+        id: auth
+        if: steps.index.outputs.decision == 'publish'
+        uses: rust-lang/crates-io-auth-action@v1
+      # The checks have built the package already. Without building it again, no
+      # code of a dependency runs next to the token.
+      - name: Publish
+        if: steps.index.outputs.decision == 'publish'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked --no-verify
+
+  github-release:
+    name: Create the GitHub release
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Create the release, unless it is there already
+        run: |
+          if gh release view "$TAG"; then
+            echo "The release $TAG is there already."
+            exit 0
+          fi
+          options=(--verify-tag --generate-notes)
+          if [[ "$VERSION" == *-* ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$TAG" "${options[@]}"
