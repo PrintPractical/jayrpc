@@ -1,0 +1,23 @@
+[package]
+name = "jayrpc"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "The messages of JSON-RPC 2.0 and 1.0 (jsonrpc), with typed extensions and strict reading"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["jsonrpc", "json-rpc", "json", "rpc", "serde"]
+categories = ["encoding", "network-programming"]
+
+[features]
+# Each one only turns on the feature of the same name in serde_json.
+arbitrary_precision = ["serde_json/arbitrary_precision"]
+preserve_order = ["serde_json/preserve_order"]
+raw_value = ["serde_json/raw_value"]
+
+[dependencies]
+serde = "1"
+serde_json = "1.0.80"
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
