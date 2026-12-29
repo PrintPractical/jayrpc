@@ -38,6 +38,14 @@ use crate::message::{Message, V2};
 ///
 /// An empty batch is not valid: reading `[]` is an error. How many entries a
 /// batch may have is one of the [`Limits`](crate::Limits).
+///
+/// JSON-RPC 1.0 has no batches, so this does not compile:
+///
+/// ```compile_fail
+/// use jayrpc::{Batch, v1};
+///
+/// let batch = Batch::<v1::Request>::from_str("[]");
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct Batch<M = Message> {
     entries: Vec<Result<M, Error>>,

@@ -1,10 +1,11 @@
 //! jayrpc is a library of its own for the messages of JSON-RPC: their
 //! structure, and reading and writing them.
 //!
-//! It is at its beginning. So far there are the messages of 2.0: [`Request`],
-//! [`Notification`] and [`Response`], and [`Message`] for any of them. A
-//! [`Batch`] holds several, and [`Incoming`] is one message or a batch. An [`Extension`] adds a field of your own to the root message, and
-//! [`Strict`] reads a message only if it has no other extra fields than the
+//! The messages of 2.0 are [`Request`], [`Notification`] and [`Response`], and
+//! [`Message`] is any of them. A [`Batch`] holds several, and [`Incoming`] is
+//! one message or a batch. The messages of 1.0 have the same names in the
+//! module [`v1`]. An [`Extension`] adds a field of your own to the root message,
+//! and [`Strict`] reads a message only if it has no other extra fields than the
 //! ones you name.
 //!
 //! ```
@@ -34,6 +35,7 @@ mod extension;
 mod limits;
 mod message;
 mod strict;
+pub mod v1;
 
 pub use batch::{Batch, Incoming};
 pub use error::{Error, ErrorCode, ErrorKind, ErrorObject};
